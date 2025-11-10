@@ -40,14 +40,23 @@ jobs:
           cd build
           cmake --build . --config Release
 
+      - name: Package Windows VST3
+        shell: powershell
+        run: |
+          $vst3Path = "build\PX-50_artefacts\Release\VST3\PX-50.vst3"
+          if (Test-Path $vst3Path) {
+            Compress-Archive -Path $vst3Path -DestinationPath "PX-50-Windows.zip" -Force
+            Write-Host "Created PX-50-Windows.zip"
+          } else {
+            Write-Host "VST3 folder not found at $vst3Path"
+            exit 1
+          }
+
       - name: Upload Windows VST3
         uses: actions/upload-artifact@v4
         with:
           name: PX-50-Windows-VST3
-          path: |
-            build/PX-50_artefacts/Release/VST3/PX-50.vst3
-            build/PX-50_artefacts/Release/VST3/*.dll
-          if-no-files-found: warn
+          path: PX-50-Windows.zip
           retention-days: 30
 
   build-macos:
