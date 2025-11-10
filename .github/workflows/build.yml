@@ -1,0 +1,95 @@
+name: Build VST3 Plugin
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:  # Allows manual triggering
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup CMake
+        uses: jwlawson/actions-setup-cmake@v1.14
+        with:
+          cmake-version: '3.22'
+
+      - name: Setup MSVC
+        uses: microsoft/setup-msbuild@v1.1
+
+      - name: Clone signalsmith-stretch
+        run: |
+          git clone https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+          git clone https://github.com/Signalsmith-Audio/linear.git signalsmith-linear
+
+      - name: Configure CMake
+        run: |
+          mkdir build
+          cd build
+          cmake .. -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: |
+          cd build
+          cmake --build . --config Release
+
+      - name: Upload Windows VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: PX-50-Windows-VST3
+          path: |
+            build/PX-50_artefacts/Release/VST3/PX-50.vst3
+            build/PX-50_artefacts/Release/VST3/*.dll
+          if-no-files-found: warn
+          retention-days: 30
+
+  build-macos:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [x86_64, arm64, universal]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup CMake
+        uses: jwlawson/actions-setup-cmake@v1.14
+        with:
+          cmake-version: '3.22'
+
+      - name: Clone signalsmith-stretch
+        run: |
+          git clone https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+          git clone https://github.com/Signalsmith-Audio/linear.git signalsmith-linear
+
+      - name: Configure CMake
+        run: |
+          mkdir build
+          cd build
+          if [ "${{ matrix.arch }}" == "universal" ]; then
+            cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+          else
+            cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="${{ matrix.arch }}"
+          fi
+
+      - name: Build
+        run: |
+          cd build
+          cmake --build . --config Release
+
+      - name: Upload macOS VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: PX-50-macOS-${{ matrix.arch }}-VST3
+          path: build/PX-50_artefacts/Release/VST3/PX-50.vst3
+          retention-days: 30
+
